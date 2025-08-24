@@ -16,19 +16,33 @@ app.use('/image/category', express.static('public/category'));
 app.use('/image/poster', express.static('public/posters'));
 
 const URL = process.env.MONGO_URL;
-mongoose.connect(URL, {
+
+// Parse the connection string to add SSL options
+const connectionOptions = {
     useNewUrlParser: true,
     useUnifiedTopology: true,
-    ssl: true,
-    sslValidate: false,
+    serverSelectionTimeoutMS: 30000,
+    socketTimeoutMS: 45000,
+    maxPoolSize: 10,
+    minPoolSize: 1,
+    maxIdleTimeMS: 30000,
     retryWrites: true,
     w: 'majority',
-    serverSelectionTimeoutMS: 5000,
-    socketTimeoutMS: 45000,
+    // SSL/TLS options for cloud deployment
+    tls: true,
+    tlsAllowInvalidCertificates: true,
+    tlsAllowInvalidHostnames: true,
+    // Connection pooling
     bufferMaxEntries: 0,
     bufferCommands: false,
-    maxPoolSize: 10
-});
+    // Retry logic
+    retryReads: true,
+    // Timeout settings
+    connectTimeoutMS: 30000,
+    heartbeatFrequencyMS: 10000
+};
+
+mongoose.connect(URL, connectionOptions);
 const db = mongoose.connection;
 
 // Enhanced error handling
@@ -37,19 +51,7 @@ db.on('error', (error) => {
     if (error.name === 'MongoServerSelectionError') {
         console.log('Attempting to reconnect in 5 seconds...');
         setTimeout(() => {
-            mongoose.connect(URL, {
-                useNewUrlParser: true,
-                useUnifiedTopology: true,
-                ssl: true,
-                sslValidate: false,
-                retryWrites: true,
-                w: 'majority',
-                serverSelectionTimeoutMS: 5000,
-                socketTimeoutMS: 45000,
-                bufferMaxEntries: 0,
-                bufferCommands: false,
-                maxPoolSize: 10
-            });
+            mongoose.connect(URL, connectionOptions);
         }, 5000);
     }
 });
