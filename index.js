@@ -16,9 +16,46 @@ app.use('/image/category', express.static('public/category'));
 app.use('/image/poster', express.static('public/posters'));
 
 const URL = process.env.MONGO_URL;
-mongoose.connect(URL);
+mongoose.connect(URL, {
+    useNewUrlParser: true,
+    useUnifiedTopology: true,
+    ssl: true,
+    sslValidate: false,
+    retryWrites: true,
+    w: 'majority',
+    serverSelectionTimeoutMS: 5000,
+    socketTimeoutMS: 45000,
+    bufferMaxEntries: 0,
+    bufferCommands: false,
+    maxPoolSize: 10
+});
 const db = mongoose.connection;
-db.on('error', (error) => console.error(error));
+
+// Enhanced error handling
+db.on('error', (error) => {
+    console.error('MongoDB connection error:', error);
+    if (error.name === 'MongoServerSelectionError') {
+        console.log('Attempting to reconnect in 5 seconds...');
+        setTimeout(() => {
+            mongoose.connect(URL, {
+                useNewUrlParser: true,
+                useUnifiedTopology: true,
+                ssl: true,
+                sslValidate: false,
+                retryWrites: true,
+                w: 'majority',
+                serverSelectionTimeoutMS: 5000,
+                socketTimeoutMS: 45000,
+                bufferMaxEntries: 0,
+                bufferCommands: false,
+                maxPoolSize: 10
+            });
+        }, 5000);
+    }
+});
+
+db.on('connected', () => console.log('MongoDB connected successfully'));
+db.on('disconnected', () => console.log('MongoDB disconnected'));
 db.once('open', () => console.log('Connected to Database'));
 
 // Routes
